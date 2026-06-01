@@ -86,7 +86,7 @@ Orchestrator. Owns the index.
 
 - `indexDocuments(documents)` — calls `TextProcessor::process()`, sets `tokens` and `totalTokenCount` on each Document, feeds into InvertedIndex; stores documents internally for snippet and stats access
 - `search(query) -> vector<SearchResult>` — processes query terms, scores matching documents with TF-IDF, returns results sorted descending by score
-- `calculateTfIdf(term, documentId) -> double` — `tf = termFreq / totalTokenCount`, `idf = log(totalDocs / docsContainingTerm)`
+- `calculateTfIdf(term, documentId) -> double` — `tf = termFreq / totalTokenCount`, smoothed `idf = log((1 + totalDocs) / (1 + docsContainingTerm)) + 1`
 - `getStats() -> Stats` — returns a simple struct with: `int documentCount`, `int uniqueTerms`, `int totalTokens`, `double avgDocumentLength`, `vector<pair<string,int>> topTerms` (top 10 by frequency)
 
 ### SnippetGenerator (`SnippetGenerator.h/.cpp`)
@@ -119,9 +119,11 @@ User query string
 
 ## TF-IDF Formula
 
+Smoothed to avoid division-by-zero and prevent zero scores when a term appears in all documents:
+
 ```
 tf(term, doc)  = termFrequency / doc.totalTokenCount
-idf(term)      = log( totalDocuments / documentsContainingTerm )
+idf(term)      = log( (1 + totalDocuments) / (1 + documentsContainingTerm) ) + 1
 score(doc)     = Σ tf(t, doc) * idf(t)  for each query term t
 ```
 
@@ -211,6 +213,16 @@ Each ~150–300 words, natural prose, multiple topic keywords for meaningful sea
 
 ---
 
+## Edge Case Handling
+
+- **Empty query** — `search()` prints "Please enter a search term." and returns empty results
+- **Search before indexing** — `search()` detects empty index and prints "No documents indexed. Use option 1 first." and returns empty results
+- **Empty documents** — `DocumentLoader` skips files with no content after reading; does not add to document list
+- **Document with no tokens after processing** — `SearchEngine::indexDocuments()` skips adding it to the index (stop-word-only files won't pollute stats)
+- **Term not in index** — `InvertedIndex::getPostings()` returns an empty vector; no crash
+
+---
+
 ## Code Quality
 
 - C++17 throughout (`std::filesystem`, structured bindings)
@@ -224,8 +236,19 @@ Each ~150–300 words, natural prose, multiple topic keywords for meaningful sea
 
 ## Tests (Optional)
 
-Enabled with `cmake -DBUILD_TESTS=ON ..`. Requires GoogleTest installed.  
-Stubs in `tests/` compile and link but contain no assertions — scaffolding only for the MVP.
+Enabled with `cmake -DBUILD_TESTS=ON ..`. Requires GoogleTest installed.
+
+`TextProcessorTests.cpp` — real assertions covering:
+- `process()` lowercases and strips punctuation
+- `process()` removes all 14 stop words
+- `process()` returns empty vector for empty/whitespace-only input
+- `process()` tokenizes multi-word strings correctly
+
+`SearchEngineTests.cpp` — real assertions covering:
+- `search()` returns empty results when called before `indexDocuments()`
+- `search()` with empty query string returns empty results with a clear message
+- `search()` against documents with no matching terms returns empty results
+- TF-IDF score is positive for a known term in a known document
 
 ---
 
