@@ -9,11 +9,12 @@ namespace fs = std::filesystem;
 
 static void printMenu() {
     std::cout << "\n-----------------------------\n";
-    std::cout << "1. Search\n";
-    std::cout << "2. Show index stats\n";
-    std::cout << "3. Re-index documents\n";
-    std::cout << "4. Exit\n";
-    std::cout << "Choice: ";
+    std::cout << "What would you like to do?\n";
+    std::cout << "  1 - Search for a keyword or phrase\n";
+    std::cout << "  2 - Show index stats\n";
+    std::cout << "  3 - Re-index documents\n";
+    std::cout << "  4 - Exit\n";
+    std::cout << "Enter a number (1-4): ";
 }
 
 static void printResults(const std::vector<SearchResult>& results) {
