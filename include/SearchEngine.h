@@ -24,4 +24,5 @@ private:
     InvertedIndex index_;
     std::vector<Document> documents_;
     const Document* findDocument(int documentId) const;
+    double calculateTfIdf(const std::string& term, const Document& doc, int termFrequency) const;
 };

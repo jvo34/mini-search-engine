@@ -11,8 +11,9 @@ void SearchEngine::indexDocuments(std::vector<Document>& documents) {
     index_ = InvertedIndex();
 
     for (auto& doc : documents) {
-        doc.tokens = TextProcessor::process(doc.content);
-        doc.totalTokenCount = static_cast<int>(doc.tokens.size());
+        auto rawTokens = TextProcessor::tokenize(TextProcessor::normalize(doc.content));
+        doc.totalTokenCount = static_cast<int>(rawTokens.size());
+        doc.tokens = TextProcessor::removeStopWords(rawTokens);
         if (doc.tokens.empty()) continue;
         index_.addDocument(doc);
         documents_.push_back(doc);
@@ -36,7 +37,9 @@ std::vector<SearchResult> SearchEngine::search(const std::string& query) const {
     for (const auto& term : queryTerms) {
         const auto& postings = index_.getPostings(term);
         for (const auto& posting : postings) {
-            scores[posting.documentId] += calculateTfIdf(term, posting.documentId);
+            const Document* doc = findDocument(posting.documentId);
+            if (!doc) continue;
+            scores[posting.documentId] += calculateTfIdf(term, *doc, posting.termFrequency);
             matchingTermsMap[posting.documentId].push_back(term);
         }
     }
@@ -63,17 +66,19 @@ std::vector<SearchResult> SearchEngine::search(const std::string& query) const {
 double SearchEngine::calculateTfIdf(const std::string& term, int documentId) const {
     const Document* doc = findDocument(documentId);
     if (!doc || doc->totalTokenCount == 0) return 0.0;
-
     const auto& postings = index_.getPostings(term);
-    int termFrequency = 0;
     for (const auto& posting : postings) {
         if (posting.documentId == documentId) {
-            termFrequency = posting.termFrequency;
-            break;
+            return calculateTfIdf(term, *doc, posting.termFrequency);
         }
     }
+    return 0.0;
+}
 
-    double tf = static_cast<double>(termFrequency) / doc->totalTokenCount;
+double SearchEngine::calculateTfIdf(const std::string& term, const Document& doc,
+                                     int termFrequency) const {
+    if (doc.totalTokenCount == 0) return 0.0;
+    double tf = static_cast<double>(termFrequency) / doc.totalTokenCount;
     int df = index_.getDocumentFrequency(term);
     int n = index_.getTotalDocuments();
     // Smoothed IDF prevents zero scores when a term appears in all documents
