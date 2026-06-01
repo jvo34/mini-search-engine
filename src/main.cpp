@@ -7,15 +7,11 @@
 
 namespace fs = std::filesystem;
 
-static void printMenu(bool indexed) {
-    std::cout << "\nMini Search Engine\n";
-    std::cout << "==================\n";
-    if (!indexed) {
-        std::cout << "  Tip: Start with option 1 to load the documents folder.\n";
-    }
-    std::cout << "1. Index documents  -- scan the documents/ folder and build the search index\n";
-    std::cout << "2. Search           -- find documents by keyword or phrase\n";
-    std::cout << "3. Show index stats -- vocabulary size, top terms, document count\n";
+static void printMenu() {
+    std::cout << "\n-----------------------------\n";
+    std::cout << "1. Search\n";
+    std::cout << "2. Show index stats\n";
+    std::cout << "3. Re-index documents\n";
     std::cout << "4. Exit\n";
     std::cout << "Choice: ";
 }
@@ -62,52 +58,62 @@ int main() {
         documentsPath = "../documents";
     }
 
-    std::cout << "\nWelcome to Mini Search Engine!\n";
-    std::cout << "Searches " << documentsPath << "/ for .txt files and ranks results by TF-IDF.\n";
-    std::cout << "Type one or more keywords to search (e.g. \"hockey\", \"electric vehicles\", \"machine learning\").\n";
+    std::cout << "\n=============================\n";
+    std::cout << "   Mini Search Engine\n";
+    std::cout << "=============================\n";
+    std::cout << "Indexes local .txt files and ranks results by TF-IDF relevance.\n\n";
 
     SearchEngine engine;
     DocumentLoader loader;
-    bool indexed = false;
-    int choice = 0;
 
+    // Auto-index on startup so users can search immediately
+    std::cout << "Loading documents from '" << documentsPath << "'...\n";
+    auto documents = loader.loadDocuments(documentsPath);
+    if (documents.empty()) {
+        std::cout << "No .txt files found in '" << documentsPath << "'. Add some and restart.\n";
+    } else {
+        engine.indexDocuments(documents);
+        std::cout << "Ready! Indexed " << documents.size() << " documents.\n";
+        std::cout << "Example searches: hockey  |  machine learning  |  electric vehicles  |  investing\n";
+    }
+
+    int choice = 0;
     while (choice != 4) {
-        printMenu(indexed);
+        printMenu();
         if (!(std::cin >> choice)) {
             std::cin.clear();
             std::cin.ignore(1000, '\n');
-            std::cout << "Invalid input. Please enter 1-4.\n";
+            std::cout << "Please enter a number 1-4.\n";
             continue;
         }
         std::cin.ignore();
 
         switch (choice) {
             case 1: {
-                auto documents = loader.loadDocuments(documentsPath);
-                if (documents.empty()) {
-                    std::cout << "No .txt files found in '" << documentsPath << "'.\n";
-                } else {
-                    engine.indexDocuments(documents);
-                    indexed = true;
-                    std::cout << "Indexed " << documents.size() << " document(s). Ready to search!\n";
-                    std::cout << "Try searching for: hockey, machine learning, electric vehicles, cooking, investing\n";
-                }
-                break;
-            }
-            case 2: {
-                std::cout << "Enter keywords to search (e.g. \"hockey\" or \"electric vehicles battery\"): ";
+                std::cout << "Search query: ";
                 std::string query;
                 std::getline(std::cin, query);
                 printResults(engine.search(query));
                 break;
             }
-            case 3:
+            case 2:
                 printStats(engine.getStats());
                 break;
+            case 3: {
+                std::cout << "Re-indexing '" << documentsPath << "'...\n";
+                auto docs = loader.loadDocuments(documentsPath);
+                if (docs.empty()) {
+                    std::cout << "No .txt files found.\n";
+                } else {
+                    engine.indexDocuments(docs);
+                    std::cout << "Indexed " << docs.size() << " document(s).\n";
+                }
+                break;
+            }
             case 4:
                 break;
             default:
-                std::cout << "Invalid choice. Please enter 1-4.\n";
+                std::cout << "Please enter a number 1-4.\n";
         }
     }
 
